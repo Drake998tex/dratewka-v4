@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dratewka the Shoemaker</title>
+  </head>
+  <style>
+    body {
+      background-color: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      font-family: monospace;
+      color: #b8ff40;
+    }
+    #game-area {
+      width: 700px;
+      background-color: #111;
+      padding: 16px;
+      position: relative;
+    }
+    #zdj-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    #zdj img {
+      width: 160px;
+      background-color: #b8ff40;
+    }
+    #impek {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffdd55;
+      font-family: monospace;
+      font-size: 1rem;
+    }
+    #kompas {
+      mix-blend-mode: screen;
+      position: relative;
+      width: 192px;
+      height: 90px;
+      background-image: url('img/kompas.bmp');
+      background-size: contain;
+      background-repeat: no-repeat;
+    }
+    #kompas span {
+      position: absolute;
+      font-size: 0.7rem;
+      color: transparent;
+    }
+    #kN { top: 0;    left: 90px; }
+    #kS { bottom: 0; left: 90px; }
+    #kE { right: 0;  top: 36px;  }
+    #kW { left: 0;   top: 36px;  }
+  </style>
+  <body>
+    <div id="game-area">
+
+      <!-- Ekrany intro - przykrywają grę na starcie -->
+      <div id="intro" style="position:absolute; top:0; left:0; width:100%; height:100%; background:#111; padding:16px; display:block; z-index:10; padding:0;">
+        <div id="intro-text"></div>
+      </div>
+
+      <h1 id="loc"></h1>
+      <div id="zdj-row">
+        <div id="zdj"></div>
+        <div id="kompas">
+          <span id="kN">N</span>
+          <span id="kE">E</span>
+          <span id="kS">S</span>
+          <span id="kW">W</span>
+        </div>
+      </div>
+      <h1 id="where"></h1>
+      <h1 id="see"></h1>
+      <h1 id="hold"></h1>
+      <h1 id="txt"></h1>
+
+      <!-- Overlay dla V, G i ekranu końcowego -->
+      <div id="overlay" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:#111; padding:16px; z-index:10;">
+        <div id="overlay-text"></div>
+      </div>
+
+      <span>What now? </span>
+      <input type="text" id="impek" autofocus value="" autocomplete="off" />
+    </div>
+
+    <script type="module">
+      import { locations,items } from "./const.js"
+      import { render }    from "./render.js"
+      import { move }      from "./movement.js"
+      import { handleTake, handleDrop, handleUse, handleVocabulary, handleGossips } from "./commands.js"
+
+      
+      let imput       = document.querySelector("#impek")
+      let txt         = document.querySelector("#txt")
+      let overlay     = document.querySelector("#overlay")
+      let overlayText = document.querySelector("#overlay-text")
+      let intro       = document.querySelector("#intro")
+      let introText   = document.querySelector("#intro-text")
+
+      
+      let current    = { i: 4, j: 7 }  // startowa lokacja l47
+      let inventory  = null             // przedmiot w rękach lub null
+      let okCount    = 0                // licznik części owcy (max 6)
+      let dragonDead = false            // czy smok nie żyje
+      let gameOver   = false            // czy gra skończona
+
+    
+      imput.addEventListener("keyup", function(e) {
+        imput.value = imput.value.toUpperCase()
+        if (e.key !== "Enter") return
+        if (gameOver) return
+
+        let key = "l" + current.i + current.j
+        let cmd = imput.value.split(" ")[0]
+        let arg = imput.value.split(" ")[1]
+        imput.value = ""
+
+        // Próba ruchu
+        if (cmd == "N" || cmd == "NORTH" || cmd == "E" || cmd == "EAST" || cmd == "S" || cmd == "SOUTH" || cmd == "W" || cmd == "WEST") {
+          move(cmd, current, dragonDead, (c, inv) => render(c, inv), inventory)
+
+        } else if (cmd == "T" || cmd == "TAKE") {
+          inventory = handleTake(arg, key, inventory, locations)
+
+        } else if (cmd == "D" || cmd == "DROP") {
+          inventory = handleDrop(arg, key, inventory)
+
+        } else if (cmd == "U" || cmd == "USE") {
+          let result = handleUse(key, inventory, okCount, dragonDead, locations, overlay, overlayText, (c, inv) => render(c, inv), current)
+          inventory  = result.inventory
+          okCount    = result.okCount
+          dragonDead = result.dragonDead
+          gameOver   = result.gameOver
+          if (result.async) return  // render wywołany wewnątrz setTimeout
+
+        } else if (cmd == "V" || cmd == "VOCABULARY") {
+          handleVocabulary()
+          return
+
+        } else if (cmd == "G" || cmd == "GOSSIPS") {
+          handleGossips()
+          return
+
+        } 
+        else if (cmd == "WIN") {
+        current.i = 4
+        current.j = 1
+        inventory = items.i35
+        render(current, inventory)
+
+
+        } 
+        else if (cmd == "HACK") {
+        current.i = 4
+        current.j = 3
+        inventory = items.i37
+        render(current, inventory)
+
+
+        } 
+        else if (cmd == "RICK") {
+        window.open("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        } 
+        
+        else if (cmd == "MENDELA") {
+        window.open("https://mendela.pl/i")
+        }
+        
+        else {
+          txt.textContent = ""
+        }
+
+        render(current, inventory)
+      })
+
+      // INTRO 
+      let hejnal = new Audio
+      let introStep = 0
+      let introScreens = [
+        `<img src="img/czołówka.jpg" style="width:100%; height:100%; object-fit:contain; display:block;">`,
+        `<img src="img/opis_A.jpg"   style="width:100%; height:100%; object-fit:contain; display:block;">`,
+        `<img src="img/opis_B.jpg"   style="width:100%; height:100%; object-fit:contain; display:block;">`
+      ]
+       if(Math.random() < 0.25) {
+          introScreens = [
+            `<img src="img/czołówka.jpg" style="width:100%; height:100%; object-fit:contain; display:block;">`,
+            `<img src="img/smaczek1.jpg" style="width:100%;height:100%; object-fit:contain; display:block;">`,
+            `<img src="img/smaczek2.jpg" style="width:100%;height:100%; object-fit:contain; display:block;">`
+         ]
+        hejnal.src="img/titata.mp3"
+        }
+        else hejnal.src = "img/hejnal.mp3"
+      function showIntro() {
+
+
+        if (introStep < introScreens.length) {
+          introText.innerHTML = introScreens[introStep]
+          intro.style.display = "block"
+          imput.disabled = true
+        } else {
+          intro.style.display = "none"
+          imput.disabled = false
+          hejnal.pause()
+          hejnal.currentTime = 0
+          imput.focus()
+        }
+      }
+
+      showIntro()
+      render(current, inventory)
+
+      // Focus zawsze na inpucie
+      document.addEventListener("click", () => imput.focus())
+
+      // Obsługa klawiszy globalnie (intro + overlay)
+      document.addEventListener("keydown", function(e) {
+        if (intro.style.display == "block") {
+          if (introStep == 0) hejnal.play()
+          introStep++
+          showIntro()
+          
+          e.stopPropagation()
+          return
+        }
+        if (overlay.style.display == "block") {
+          if (!gameOver) overlay.style.display = "none"
+          e.stopPropagation()
+          
+          imput.focus()
+        }
+      }, true)
+
+    </script>
+  </body>
+</html>
